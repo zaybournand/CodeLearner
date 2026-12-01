@@ -1,49 +1,26 @@
 package com.learn2code.backend.chat.controller;
-
+import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.List;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.messaging.handler.annotation.DestinationVariable;
-import org.springframework.messaging.handler.annotation.MessageMapping;
-import org.springframework.messaging.handler.annotation.Payload;
-import org.springframework.messaging.handler.annotation.SendTo;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.messaging.handler.annotation.*;
+import com.learn2code.backend.chat.dto.ChatRequest;
 import com.learn2code.backend.chat.model.Chat;
 import com.learn2code.backend.chat.service.ChatService;
-
-@RestController
-@RequestMapping("/api/v1/chat")
+import com.learn2code.backend.auth.service.CurrentUser;
+@RestController @RequestMapping("/api/v1/chat")
 public class ChatController {
-
-    @Autowired
-    private ChatService chatService;
-
-    @GetMapping("/{topic}")
-    public List<Chat> getMessagesByTopic(@PathVariable String topic) {
-        return chatService.getMessagesByTopic(topic);
-    }
-
-    @PostMapping
-    public Chat createMessage(@RequestBody Chat message) {
-        message.setTimestamp(LocalDateTime.now());
-        return chatService.saveMessage(message);
-    }
-
-    @MessageMapping("/sendMessage/{topic}")
-    @SendTo("/topic/messages.{topic}")
-    public Chat sendMessage(
-            @DestinationVariable String topic,
-            @Payload Chat message
-    ) {
-        message.setTopic(topic);
-        message.setTimestamp(LocalDateTime.now());
-        return chatService.saveMessage(message);
-    }
+ private final ChatService chats; private final CurrentUser current;
+ public ChatController(ChatService chats, CurrentUser current) { this.chats=chats; this.current=current; }
+ @GetMapping("/{topic}") public List<Chat> get(@PathVariable String topic) { return chats.getMessagesByTopic(topic); }
+ private Chat save(String topic, ChatRequest request, Principal principal) {
+  var user=current.require(principal);
+  if (topic == null || !topic.matches("[a-z0-9-]+")) throw new IllegalArgumentException("Invalid topic");
+  Chat message=new Chat(); message.setMessage(request.message()); message.setSender(user.getUsername());
+  message.setTopic(topic); message.setTimestamp(LocalDateTime.now()); return chats.saveMessage(message);
+ }
+ @PostMapping public Chat create(@Valid @RequestBody ChatRequest request, Principal principal) { return save(request.topic(),request,principal); }
+ @MessageMapping("/sendMessage/{topic}") @SendTo("/topic/messages.{topic}")
+ public Chat send(@DestinationVariable String topic, @Valid @Payload ChatRequest request, Principal principal) { return save(topic,request,principal); }
 }

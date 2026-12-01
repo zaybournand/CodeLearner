@@ -3,7 +3,6 @@ package com.learn2code.backend.resource.service;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,11 +14,14 @@ import com.learn2code.backend.resource.repository.ResourceRepository;
 @Service
 public class ResourceService {
 
-    @Autowired
-    private ResourceRepository resourceRepository;
+    public ResourceService(ResourceRepository resourceRepository, ResourceRatingRepository ratingRepository) {
+        this.resourceRepository = resourceRepository;
+        this.ratingRepository = ratingRepository;
+    }
 
-    @Autowired
-    private ResourceRatingRepository ratingRepository;
+    private final ResourceRepository resourceRepository;
+
+    private final ResourceRatingRepository ratingRepository;
 
     public List<Resource> getResourcesByTopic(String topic) {
         return resourceRepository.findByTopicOrderByAverageRatingDesc(topic);

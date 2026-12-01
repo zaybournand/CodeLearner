@@ -2,12 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import axios from "axios";
-import { 
-  Plus, ExternalLink, Star, Trophy, Loader2, 
+import { api, errorMessage } from "@/lib/api";
+import {
+  Plus, ExternalLink, Star, Trophy, Loader2,
   ThumbsUp, UserCircle, ArrowLeft
 } from "lucide-react";
-import { API_URL } from "@/app/utils/api";
 import { useAuth } from "@/app/Auth";
 // --- Types ---
 interface Resource {
@@ -19,13 +18,7 @@ interface Resource {
   totalVotes: number;
   addedBy: string;
 }
-axios.defaults.withCredentials = true;
-interface User {
-  email: string;
-  username?: string;
-  role?: string; 
-  id?: number;
-}
+
 
 export default function DocsPage() {
 const params = useParams();
@@ -36,16 +29,16 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
 
   // Auth State
   const {user} = useAuth();
-  
+
   // Data State
   const [resources, setResources] = useState<Resource[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshKey, setRefreshKey] = useState(0); 
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Form State
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ title: "", description: "", url: "" });
-  
+
   const handleGoBack = () => {
     router.push('/');
   }
@@ -55,7 +48,7 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
     const fetchResources = async () => {
       setLoading(true);
       try {
-        const res = await axios.get(`${API_URL}/api/v1/resources/${langId}`);
+        const res = await api.get(`/api/v1/resources/${langId}`);
         setResources(res.data);
       } catch (err) {
         console.error("Error loading resources:", err);
@@ -73,10 +66,9 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
     if (!user) return;
 
     try {
-      await axios.post(`${API_URL}/api/v1/resources`, {
+      await api.post(`/api/v1/resources`, {
         ...formData,
-        topic: langId,
-        addedBy: user.username || user.email
+        topic: langId
       });
 
       // Reset form and refresh list
@@ -86,7 +78,7 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
       alert("Resource added successfully!");
     } catch (err) {
       console.error(err);
-      alert("Failed to add resource. (Check Backend Logs)");
+      alert(errorMessage(err, "Failed to add resource."));
     }
   };
 
@@ -96,16 +88,15 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
         alert("Please log in to rate.");
         return;
     }
-    
+
     try {
-      await axios.put(`${API_URL}/api/v1/resources/${id}/rate`, 
-        { score : score,
-          userId : user.id}
+      await api.put(`/api/v1/resources/${id}/rate`,
+        { score : score}
       );
       // Refresh to show new average score
       setRefreshKey(prev => prev + 1);
     } catch (err) {
-      alert("Failed to save rating.");
+      alert(errorMessage(err, "Failed to save rating."));
     }
   };
 
@@ -115,12 +106,12 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 p-6 md:p-12">
       <div className="max-w-5xl mx-auto">
-        
+
         {/* HEADER */}
         <div className="flex flex-col md:flex-row justify-between items-end mb-10 border-b border-slate-200 pb-8 gap-4">
           <div className="flex-1">
              {/* BACK BUTTON UI */}
-            <button 
+            <button
               onClick={handleGoBack}
               className="flex items-center gap-2 text-slate-500 hover:text-blue-600 mb-4 font-medium transition-colors"
             >
@@ -139,14 +130,14 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
               Top-rated guides, videos, and docs curated by the community.
             </p>
           </div>
-          
+
           {/* ADD BUTTON (Admin Only) */}
           {isAdmin ? (
-            <button 
+            <button
               onClick={() => setShowForm(!showForm)}
               className="flex items-center gap-2 bg-slate-900 text-white px-5 py-3 rounded-xl font-bold hover:bg-slate-800 transition-all shadow-lg shadow-slate-200 active:scale-95"
             >
-              <Plus size={18} /> 
+              <Plus size={18} />
               {showForm ? "Close Form" : "Add Resource"}
             </button>
           ): null}
@@ -162,9 +153,9 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
               <div className="grid md:grid-cols-2 gap-5">
                 <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Title</label>
-                    <input 
+                    <input
                         className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        placeholder="e.g. React Official Documentation" 
+                        placeholder="e.g. React Official Documentation"
                         value={formData.title}
                         onChange={e => setFormData({...formData, title: e.target.value})}
                         required
@@ -172,21 +163,21 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
                 </div>
                 <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">URL</label>
-                    <input 
+                    <input
                         className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        placeholder="https://..." 
+                        placeholder="https://..."
                         value={formData.url}
                         onChange={e => setFormData({...formData, url: e.target.value})}
                         required
                     />
                 </div>
               </div>
-              
+
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Description</label>
-                <textarea 
+                <textarea
                     className="w-full p-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                    placeholder="Why is this resource good?" 
+                    placeholder="Why is this resource good?"
                     rows={3}
                     value={formData.description}
                     onChange={e => setFormData({...formData, description: e.target.value})}
@@ -195,15 +186,15 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
-                <button 
-                    type="button" 
-                    onClick={() => setShowForm(false)} 
+                <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
                     className="px-5 py-2.5 text-slate-500 font-bold hover:bg-slate-50 rounded-lg transition-colors"
                 >
                     Cancel
                 </button>
-                <button 
-                    type="submit" 
+                <button
+                    type="submit"
                     className="px-6 py-2.5 bg-blue-600 text-white rounded-lg font-bold hover:bg-blue-700 shadow-md transition-all"
                 >
                     Save Resource
@@ -231,7 +222,7 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
 
           {resources.map((res, index) => (
             <div key={res.id} className="group bg-white p-6 md:p-8 rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl hover:border-blue-200 transition-all duration-300 flex flex-col md:flex-row gap-6">
-              
+
               {/* RANKING BADGE */}
               <div className="flex flex-col items-center justify-center min-w-[100px] bg-slate-50 rounded-2xl p-4 border border-slate-100 group-hover:bg-blue-50 group-hover:border-blue-100 transition-colors">
                 {index === 0 ? (
@@ -257,7 +248,7 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
                             <UserCircle size={14} /> Added by {res.addedBy}
                         </div>
                     </div>
-                    
+
                     <p className="text-slate-600 leading-relaxed mb-6">
                         {res.description}
                     </p>
@@ -268,13 +259,13 @@ const langId = (params?.langId as string)?.toLowerCase() || "react";
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider mr-2">Rate Quality:</span>
                   <div className="flex gap-2">
                     {[10, 8, 5].map(score => (
-                        <button 
+                        <button
                         key={score}
                         onClick={() => handleRate(res.id, score)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
-                            score >= 8 
-                            ? 'bg-green-50 text-green-700 hover:bg-green-100' 
-                            : score >= 5 
+                            score >= 8
+                            ? 'bg-green-50 text-green-700 hover:bg-green-100'
+                            : score >= 5
                             ? 'bg-yellow-50 text-yellow-700 hover:bg-yellow-100'
                             : 'bg-red-50 text-red-700 hover:bg-red-100'
                         }`}

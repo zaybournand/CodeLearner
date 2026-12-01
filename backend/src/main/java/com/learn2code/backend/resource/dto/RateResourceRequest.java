@@ -1,8 +1,3 @@
 package com.learn2code.backend.resource.dto;
-
-public record RateResourceRequest(
-        Integer score,
-        Long userId
-        ) {
-
-}
+import jakarta.validation.constraints.*;
+public record RateResourceRequest(@NotNull @Min(1) @Max(10) Integer score) {}

@@ -22,7 +22,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
+@org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 public class SecurityConfig {
+
+    @org.springframework.beans.factory.annotation.Value("${app.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,https://learn2code.vercel.app}")
+    private String allowedOrigins;
 
     @Autowired
     private UserDetailsService userDetailsService;
@@ -30,14 +34,14 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/ws/**"))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/auth/**").permitAll() // Sign Up / Login
+                .requestMatchers("/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/csrf").permitAll() // Sign Up / Login
                 .requestMatchers(HttpMethod.GET, "/api/v1/resources/**").permitAll() // Read Docs
                 .requestMatchers(HttpMethod.GET, "/api/v1/roadmaps/**").permitAll() // Read Roadmaps
-                .requestMatchers("/ws").permitAll()
-                .requestMatchers("/ws/**").permitAll()
+                .requestMatchers("/ws").authenticated()
+                .requestMatchers("/ws/**").authenticated()
 
                 // PRIVATE ENDPOINTS
                 .requestMatchers("/api/v1/dashboard/**").authenticated()
@@ -47,6 +51,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/roadmaps/**").authenticated()
                 .anyRequest().authenticated()
                 )
+                .exceptionHandling(errors -> errors
+                    .authenticationEntryPoint((request, response, exception) -> response.sendError(401))
+                    .accessDeniedHandler((request, response, exception) -> response.sendError(403)))
                 .logout(logout -> logout
                 .logoutUrl("/api/v1/auth/logout")
                 .invalidateHttpSession(true)
@@ -78,10 +85,7 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost:3000",
-                "https://learn2code.vercel.app"
-        ));
+        configuration.setAllowedOrigins(java.util.Arrays.asList(allowedOrigins.split(",")));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

@@ -10,6 +10,8 @@ import com.learn2code.backend.roadmap.model.UserProgress;
 @Repository
 public interface UserProgressRepository extends JpaRepository<UserProgress, Long> {
 
+    void deleteByStepId(Long stepId);
+
     Optional<UserProgress> findByUserIdAndStepId(Long userId, Long stepId);
 
 }

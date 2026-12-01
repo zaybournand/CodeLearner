@@ -43,6 +43,7 @@ export default function HomePage() {
         <nav aria-label="Main navigation" className="header-nav">
           <a href="#subjects" className="nav-current">Explore paths</a>
           <Link href="/dashboard">My learning</Link>
+          {user?.role === "ADMIN" && <Link href="/admin">Admin</Link>}
         </nav>
         <div className="account-nav">
           {user ? <><span className="account-name">{user.username || user.email}</span><button className="icon-button" onClick={logout} aria-label="Sign out"><LogOut size={19} /></button></> : <><Link href="/login" className="sign-in">Log in</Link><Link href="/signup" className="ink-button small">Start learning <ArrowUpRight size={16} /></Link></>}

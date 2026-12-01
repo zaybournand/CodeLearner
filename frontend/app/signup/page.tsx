@@ -1,24 +1,10 @@
 "use client";
 import React, { useState } from "react";
-import axios from "axios";
-import { API_URL } from "../utils/api";
-import { useAuth } from "@/app/Auth"; 
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/app/Auth";
 
-const Input = ({ className = "", ...props }: any) => (
-  <input
-    className={`w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-transparent transition-all duration-200 ${className}`}
-    {...props}
-  />
-);
-
-const Button = ({ children, className = "", ...props }: any) => (
-  <button
-    className={`w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold shadow-lg shadow-blue-500/20 active:scale-[0.98] transition-all duration-200 disabled:opacity-50 ${className}`}
-    {...props}
-  >
-    {children}
-  </button>
-);
+import { Input } from "@/components/Input";
+import { Button } from "@/components/Button";
 
 export default function SignUp() {
   const [username, setUsername] = useState("");
@@ -26,14 +12,14 @@ export default function SignUp() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [feedback, setFeedback] = useState({ message: "", type: "" });
-  const [loading, setLoading] = useState(false); 
+  const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback({ message: "", type: "" });
-    setLoading(true); 
+    setLoading(true);
     if (email.split("@")[0].length < 3) {
       setFeedback({ message: "The email prefix before the @ must be at least 3 characters long.", type: "error" });
       setLoading(false);
@@ -51,40 +37,28 @@ export default function SignUp() {
     }
 
     try {
-      const res = await axios.post(
-        `${API_URL}/api/v1/auth/register`,
+      await api.post(
+        `/api/v1/auth/register`,
         { username, email, password },
-        { withCredentials: true } 
+        { withCredentials: true }
       );
-      const loginRes = await axios.post(
-        `${API_URL}/api/v1/auth/login`,
+      await api.post(
+        `/api/v1/auth/login`,
         { email, password },
-        { withCredentials: true } 
+        { withCredentials: true }
       );
-      const userToSave = {
-        email: res.data.email || email,
-        username: res.data.username || "",
-        id: res.data.id,
-        role: res.data.role 
-      };
-      
-      login(userToSave);
+      await login();
 
       setFeedback({ message: "Account created! Logging you in...", type: "success" });
-      
+
       setTimeout(() => {
           window.location.href = "/";
       }, 1000);
 
-    } catch (err: any) {
-      console.error(err);
-      let errorMessage = "Signup failed.";
-      if (err.response?.data?.message) {
-          errorMessage = err.response.data.message;
-      }
-      setFeedback({ message: errorMessage, type: "error" });
+    } catch (err: unknown) {
+      setFeedback({ message: errorMessage(err, "Unable to create your account. Please check your details and try again."), type: "error" });
     } finally {
-      setLoading(false); 
+      setLoading(false);
     }
   };
 
@@ -103,32 +77,36 @@ export default function SignUp() {
         <form onSubmit={handleSignup} className="mt-8 space-y-4">
           <div className="flex flex-col gap-4">
               <Input
+            tone="dark"
                 type="text"
                 placeholder="Username"
                 value={username}
-                onChange={(e: any) => setUsername(e.target.value)}
+                onChange={(e) => setUsername(e.target.value)}
                 required
               />
-              
+
               <Input
+            tone="dark"
                 type="email"
                 placeholder="Email Address"
                 value={email}
-                onChange={(e: any) => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value)}
                 required
               />
               <Input
+            tone="dark"
                 type="password"
                 placeholder="Create Password"
                 value={password}
-                onChange={(e: any) => setPassword(e.target.value)}
+                onChange={(e) => setPassword(e.target.value)}
                 required
               />
               <Input
+            tone="dark"
                 type="password"
                 placeholder="Confirm Password"
                 value={confirm}
-                onChange={(e: any) => setConfirm(e.target.value)}
+                onChange={(e) => setConfirm(e.target.value)}
                 required
               />
 
@@ -138,8 +116,8 @@ export default function SignUp() {
 
               {feedback.message && (
                 <div className={`mt-2 text-center text-sm p-4 rounded-xl border duration-300 ${
-                    feedback.type === 'error' 
-                        ? 'bg-red-500/10 text-red-200 border-red-500/50' 
+                    feedback.type === 'error'
+                        ? 'bg-red-500/10 text-red-200 border-red-500/50'
                         : 'bg-green-500/10 text-green-200 border-green-500/50'
                 }`}>
                     {feedback.message}

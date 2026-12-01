@@ -2,7 +2,6 @@ package com.learn2code.backend.skill.controller;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,14 +17,18 @@ import com.learn2code.backend.skill.service.SkillService;
 @RequestMapping("/api/v1/skills")
 public class SkillController {
 
-    @Autowired
-    private SkillService skillService;
+    public SkillController(SkillService skillService) {
+        this.skillService = skillService;
+    }
+
+    private final SkillService skillService;
 
     @GetMapping
     public List<Skill> getAllSkills() {
         return skillService.getAllSkills();
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<Skill> createSkill(@RequestBody Skill skill) {
         Skill createdSkill = skillService.createSkill(skill);

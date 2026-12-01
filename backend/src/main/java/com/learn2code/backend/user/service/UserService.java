@@ -1,6 +1,5 @@
 package com.learn2code.backend.user.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -13,11 +12,14 @@ import com.learn2code.backend.user.repository.UserRepository;
 @Service
 public class UserService {
 
-    @Autowired
-    private UserRepository userRepository;
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private final UserRepository userRepository;
+
+    private final PasswordEncoder passwordEncoder;
 
     public User registerNewUser(User user) {
         try {
@@ -47,11 +49,7 @@ public class UserService {
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(userRequestDTO.getPassword()));
 
-        if (user.getEmail().equals("zay@gmail.com")) {
-            user.setRole("ADMIN");
-        } else {
-            user.setRole("USER");
-        }
+        user.setRole("USER");
 
         User savedUser = userRepository.save(user);
         return new UserResponseDTO(savedUser.getId(), savedUser.getUsername(), savedUser.getEmail());

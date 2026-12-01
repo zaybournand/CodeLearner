@@ -1,42 +1,34 @@
 "use client";
+import type { DashboardStat } from "@/lib/types";
 
+import { RequireAuth } from "@/components/RequireAuth";
 import React, { useState, useEffect } from "react";
-import { API_URL } from "../utils/api";
-import axios from "axios";
-import { 
-  Trophy, ArrowRight, Loader2, BookOpen, Layout, CheckCircle2 
+import { api, errorMessage } from "@/lib/api";
+import {
+  ArrowRight, Loader2, BookOpen, Layout
 } from "lucide-react";
 import { useAuth } from "@/app/Auth";
 // --- Types ---
-interface DashboardStat {
-  topic: string;
-  totalSteps: number;
-  completedSteps: number;
-  percentage: number;
-}
 
-interface User {
-  id: number;
-  email: string;
-  username?: string;
-}
-axios.defaults.withCredentials = true;
 
-export default function DashboardPage() {
+
+
+function DashboardContent() {
   const {user} = useAuth();
   const [stats, setStats] = useState<DashboardStat[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Fetch Stats from new Dashboard Endpoint
   useEffect(() => {
     const fetchStats = async () => {
       if (!user) return;
-      
+
       try {
-        const res = await axios.get(`${API_URL}/api/v1/dashboard/stats?userId=${user.id}`);
+        const res = await api.get(`/api/v1/dashboard/stats`);
         setStats(res.data);
       } catch (err) {
-        console.error("Failed to load dashboard", err);
+        setError(errorMessage(err, "Unable to load progress. Please reload to try again."));
       } finally {
         setLoading(false);
       }
@@ -52,7 +44,7 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 p-6 md:p-12">
       <div className="max-w-6xl mx-auto">
-        
+
         {/* Header */}
         <div className="mb-12">
           <h1 className="text-4xl font-extrabold text-slate-900 mb-2">Dashboard</h1>
@@ -61,6 +53,7 @@ export default function DashboardPage() {
           </p>
         </div>
 
+        {error && <p role="alert" className="text-red-700">{error}</p>}
         {/* Loading */}
         {loading && (
             <div className="flex justify-center py-20">
@@ -69,14 +62,14 @@ export default function DashboardPage() {
         )}
 
         {/* Empty State */}
-        {!loading && stats.length === 0 && (
+        {!loading && !error && stats.length === 0 && (
             <div className="bg-white p-12 rounded-3xl border border-dashed border-slate-300 text-center">
                 <div className="bg-blue-50 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
                     <BookOpen className="text-blue-500" size={32} />
                 </div>
                 <h3 className="text-xl font-bold text-slate-900 mb-2">Start your journey!</h3>
-                <p className="text-slate-500 mb-6">You haven't started any roadmaps yet.</p>
-                <button 
+                <p className="text-slate-500 mb-6">You haven’t started any roadmaps yet.</p>
+                <button
                     onClick={() => navigateTo('/')}
                     className="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition-colors"
                 >
@@ -98,7 +91,7 @@ export default function DashboardPage() {
                                 {stat.topic}
                             </span>
                         </div>
-                        
+
                         <h3 className="text-2xl font-bold text-slate-900 capitalize mb-1">
                             {stat.topic} Path
                         </h3>
@@ -110,7 +103,7 @@ export default function DashboardPage() {
                     <div>
                         {/* Progress Bar */}
                         <div className="w-full bg-slate-100 rounded-full h-3 mb-6 overflow-hidden">
-                            <div 
+                            <div
                                 className={`h-full rounded-full transition-all duration-1000 ease-out ${
                                     stat.percentage === 100 ? 'bg-green-500' : 'bg-blue-600'
                                 }`}
@@ -118,7 +111,7 @@ export default function DashboardPage() {
                             />
                         </div>
 
-                        <button 
+                        <button
                             onClick={() => navigateTo(`/${stat.topic}/roadmap`)}
                             className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                         >
@@ -133,7 +126,7 @@ export default function DashboardPage() {
         {/* Quick Actions Footer */}
         {!loading && stats.length > 0 && (
             <div className="mt-12 pt-8 border-t border-slate-200 flex justify-center">
-                <button 
+                <button
                     onClick={() => navigateTo('/')}
                     className="text-slate-500 font-bold hover:text-blue-600 transition-colors flex items-center gap-2"
                 >
@@ -153,3 +146,4 @@ const PlusIcon = () => (
         <path d="M12 5v14" />
     </svg>
 );
+export default function DashboardPage() { return <RequireAuth><DashboardContent /></RequireAuth>; }

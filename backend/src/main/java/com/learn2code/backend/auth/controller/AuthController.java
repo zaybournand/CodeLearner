@@ -1,6 +1,5 @@
 package com.learn2code.backend.auth.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -28,22 +27,35 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
-    @Autowired
-    private AuthService authService;
+    public AuthController(AuthService authService, AuthenticationManager authenticationManager) {
+        this.authService = authService;
+        this.authenticationManager = authenticationManager;
+    }
 
-    @Autowired
-    private AuthenticationManager authenticationManager;
+    private final AuthService authService;
+
+    private final AuthenticationManager authenticationManager;
 
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
+    @org.springframework.web.bind.annotation.GetMapping("/csrf")
+    public org.springframework.security.web.csrf.CsrfToken csrf(org.springframework.security.web.csrf.CsrfToken token) { return token; }
+
+    @org.springframework.web.bind.annotation.GetMapping("/me")
+    public LoginResponseDTO me(java.security.Principal principal) {
+        LoginRequestDTO request = new LoginRequestDTO();
+        request.setEmail(principal.getName());
+        return authService.loginUser(request);
+    }
+
     @PostMapping("/register")
-    public ResponseEntity<UserResponseDTO> register(@RequestBody UserRequestDTO request) {
+    public ResponseEntity<UserResponseDTO> register(@jakarta.validation.Valid @RequestBody UserRequestDTO request) {
         UserResponseDTO response = authService.registerNewUser(request);
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequestDTO request,
+    public ResponseEntity<?> login(@jakarta.validation.Valid @RequestBody LoginRequestDTO request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
 
@@ -52,6 +64,8 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
             );
 
+            new org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy()
+                    .onAuthentication(authentication, httpRequest, httpResponse);
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);

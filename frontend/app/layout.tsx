@@ -1,8 +1,7 @@
-"use client";
 
 import "./globals.css";
 import React from "react";
-import { AuthProvider } from "./Auth"; 
+import { AuthProvider } from "./Auth";
 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

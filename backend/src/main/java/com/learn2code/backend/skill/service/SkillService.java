@@ -2,7 +2,6 @@ package com.learn2code.backend.skill.service;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.learn2code.backend.skill.model.Skill;
@@ -11,8 +10,11 @@ import com.learn2code.backend.skill.repository.SkillRepository;
 @Service
 public class SkillService {
 
-    @Autowired
-    private SkillRepository skillRepository;
+    public SkillService(SkillRepository skillRepository) {
+        this.skillRepository = skillRepository;
+    }
+
+    private final SkillRepository skillRepository;
 
     public List<Skill> getAllSkills() {
         return skillRepository.findAll();

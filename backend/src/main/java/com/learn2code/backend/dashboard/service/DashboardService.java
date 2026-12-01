@@ -5,7 +5,6 @@ import com.learn2code.backend.roadmap.model.RoadmapStep;
 import com.learn2code.backend.roadmap.model.UserProgress;
 import com.learn2code.backend.roadmap.repository.RoadmapStepRepository;
 import com.learn2code.backend.roadmap.repository.UserProgressRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,11 +13,14 @@ import java.util.List;
 @Service
 public class DashboardService {
 
-    @Autowired
-    private RoadmapStepRepository stepRepository;
+    public DashboardService(RoadmapStepRepository stepRepository, UserProgressRepository progressRepository) {
+        this.stepRepository = stepRepository;
+        this.progressRepository = progressRepository;
+    }
 
-    @Autowired
-    private UserProgressRepository progressRepository;
+    private final RoadmapStepRepository stepRepository;
+
+    private final UserProgressRepository progressRepository;
 
     public List<DashboardDTO> getUserStats(Long userId) {
         // Get all unique topics (e.g. "java", "react")

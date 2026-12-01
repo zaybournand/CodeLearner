@@ -2,7 +2,11 @@ package com.learn2code.backend.auth.dto;
 
 public class LoginRequestDTO {
 
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Email
     private String email;
+    @jakarta.validation.constraints.NotBlank
+    @jakarta.validation.constraints.Size(min = 5, max = 72)
     private String password;
 
     public String getEmail() {

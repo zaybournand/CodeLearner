@@ -1,6 +1,5 @@
 package com.learn2code.backend.auth.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.learn2code.backend.auth.dto.LoginRequestDTO;
@@ -13,8 +12,11 @@ import com.learn2code.backend.user.service.UserService;
 @Service
 public class AuthService {
 
-    @Autowired
-    private UserService userService;
+    public AuthService(UserService userService) {
+        this.userService = userService;
+    }
+
+    private final UserService userService;
 
     public LoginResponseDTO loginUser(LoginRequestDTO loginRequestDTO) {
 

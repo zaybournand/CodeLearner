@@ -5,7 +5,6 @@ import com.learn2code.backend.roadmap.model.RoadmapStep;
 import com.learn2code.backend.roadmap.model.UserProgress;
 import com.learn2code.backend.roadmap.repository.RoadmapStepRepository;
 import com.learn2code.backend.roadmap.repository.UserProgressRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,11 +14,14 @@ import java.util.Optional;
 @Service
 public class RoadmapService {
 
-    @Autowired
-    private RoadmapStepRepository stepRepository;
+    public RoadmapService(RoadmapStepRepository stepRepository, UserProgressRepository progressRepository) {
+        this.stepRepository = stepRepository;
+        this.progressRepository = progressRepository;
+    }
 
-    @Autowired
-    private UserProgressRepository progressRepository;
+    private final RoadmapStepRepository stepRepository;
+
+    private final UserProgressRepository progressRepository;
 
     // Logic: Get all steps + check if user completed them
     public List<RoadmapStepDTO> getRoadmapForUser(String topic, Long userId) {
@@ -40,7 +42,9 @@ public class RoadmapService {
     }
 
     // Logic: Flip the completion status
+    @org.springframework.transaction.annotation.Transactional
     public void toggleProgress(Long userId, Long stepId) {
+        if (!stepRepository.existsById(stepId)) throw new com.learn2code.backend.common.exception.ResourceNotFoundException("Step not found");
         Optional<UserProgress> existing = progressRepository.findByUserIdAndStepId(userId, stepId);
 
         if (existing.isPresent()) {
@@ -56,5 +60,21 @@ public class RoadmapService {
     // Logic: Add new step (Admin)
     public RoadmapStep addStep(RoadmapStep step) {
         return stepRepository.save(step);
+    }
+    public RoadmapStep saveStep(Long id, com.learn2code.backend.roadmap.dto.SaveStepRequest request) {
+        RoadmapStep step = id == null ? new RoadmapStep() : stepRepository.findById(id)
+            .orElseThrow(() -> new com.learn2code.backend.common.exception.ResourceNotFoundException("Step not found"));
+        if (id == null) {
+            step.setTopic(request.topic());
+            int nextOrder = stepRepository.findByTopicOrderByStepOrderAsc(request.topic()).stream().mapToInt(RoadmapStep::getStepOrder).max().orElse(0) + 1;
+            step.setStepOrder(nextOrder);
+        }
+        step.setTitle(request.title()); step.setDescription(request.description());
+        return stepRepository.save(step);
+    }
+    @org.springframework.transaction.annotation.Transactional
+    public void deleteStep(Long id) {
+        if (!stepRepository.existsById(id)) throw new com.learn2code.backend.common.exception.ResourceNotFoundException("Step not found");
+        progressRepository.deleteByStepId(id); stepRepository.deleteById(id);
     }
 }

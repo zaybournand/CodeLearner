@@ -2,7 +2,6 @@ package com.learn2code.backend.chat.service;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.learn2code.backend.chat.model.Chat;
@@ -11,8 +10,11 @@ import com.learn2code.backend.chat.repository.ChatRepository;
 @Service
 public class ChatService {
 
-    @Autowired
-    private ChatRepository chatRepository;
+    public ChatService(ChatRepository chatRepository) {
+        this.chatRepository = chatRepository;
+    }
+
+    private final ChatRepository chatRepository;
 
     public List<Chat> getMessagesByTopic(String topic) {
         try {

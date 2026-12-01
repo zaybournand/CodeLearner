@@ -2,7 +2,6 @@ package com.learn2code.backend.dashboard.controller;
 
 import com.learn2code.backend.dashboard.dto.DashboardDTO;
 import com.learn2code.backend.dashboard.service.DashboardService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -11,11 +10,17 @@ import java.util.List;
 @RequestMapping("/api/v1/dashboard")
 public class DashboardController {
 
-    @Autowired
-    private DashboardService dashboardService;
+    public DashboardController(DashboardService dashboardService, com.learn2code.backend.auth.service.CurrentUser current) {
+        this.dashboardService = dashboardService;
+        this.current = current;
+    }
+
+    private final DashboardService dashboardService;
+
+    private final com.learn2code.backend.auth.service.CurrentUser current;
 
     @GetMapping("/stats")
-    public List<DashboardDTO> getDashboardStats(@RequestParam Long userId) {
-        return dashboardService.getUserStats(userId);
+    public List<DashboardDTO> getDashboardStats(java.security.Principal principal) {
+        return dashboardService.getUserStats(current.require(principal).getId());
     }
 }

@@ -1,66 +1,59 @@
 "use client";
+import type { RoadmapStep } from "@/lib/types";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import axios from 'axios';
-import { 
-  CheckCircle2, Circle, ArrowDown, BookOpen, 
-  MessageSquare, ArrowLeft, Loader2, Plus 
+import { api, errorMessage } from "@/lib/api";
+import {
+  CheckCircle2, Circle,
+  MessageSquare, ArrowLeft, Loader2, Plus
 } from 'lucide-react';
-import { API_URL } from "@/app/utils/api";
 import { useAuth } from "@/app/Auth";
 // --- Types ---
-interface RoadmapStep {
-  id: number;
-  title: string;
-  description: string;
-  completed: boolean;
-}
 
-interface User {
-  id: number;
-  email: string;
-  role?: string;
-}
-axios.defaults.withCredentials = true;
+
+
 
 export default function RoadmapPage() {
   const params = useParams();
   const router = useRouter();
-  
+
   // Safe fallback for language ID
   const langId = (params?.langId as string)?.toLowerCase() || "react";
 
   // State
   const [steps, setSteps] = useState<RoadmapStep[]>([]);
-  const {user} = useAuth();
+  const {user, loading: authLoading} = useAuth();
   const [loading, setLoading] = useState(true);
-  
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
   // Admin State
   const [showAddForm, setShowAddForm] = useState(false);
   const [newStep, setNewStep] = useState({ title: "", description: "" });
 
   // Fetch Roadmap Data
-  const fetchRoadmap = async () => {
+  const fetchRoadmap = useCallback(async () => {
     setLoading(true);
-    const userIdQuery = user?.id ? `?userId=${user.id}` : "";
-    
+
+
     try {
-      const res = await axios.get(`${API_URL}/api/v1/roadmaps/${langId}${userIdQuery}`);
+      const res = await api.get(`/api/v1/roadmaps/${langId}`);
       setSteps(res.data);
+      setError("");
     } catch (err) {
-      console.error("Failed to load roadmap", err);
+      setError(errorMessage(err, "Unable to load this roadmap."));
     } finally {
       setLoading(false);
     }
-  };
+  }, [langId]);
 
   // Re-fetch when user or language changes
   useEffect(() => {
-    if (user !== undefined) { 
+    if (!authLoading) {
         fetchRoadmap();
     }
-  }, [langId, user]);
+  }, [fetchRoadmap, user, authLoading]);
 
   // Toggle Completion
   const handleToggle = async (stepId: number) => {
@@ -69,28 +62,30 @@ export default function RoadmapPage() {
         return;
     }
 
+    if (saving) return;
+    setSaving(true);
     try {
-      setSteps(prev => prev.map(s => 
+      setSteps(prev => prev.map(s =>
         s.id === stepId ? { ...s, completed: !s.completed } : s
       ));
 
-      await axios.post(
-        `${API_URL}/api/v1/roadmaps/${stepId}/toggle`, 
-        { userId: user.id }
+      await api.post(
+        `/api/v1/roadmaps/${stepId}/toggle`,
+        {}
       );
     } catch (err) {
       console.error(err);
       alert("Failed to save progress");
-      fetchRoadmap(); 
-    }
+      void fetchRoadmap();
+    } finally { setSaving(false); }
   };
 
   // Add Step (Admin Only)
   const handleAddStep = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-        await axios.post(
-            `${API_URL}/api/v1/roadmaps`, 
+        await api.post(
+            `/api/v1/roadmaps`,
             {
                 topic: langId,
                 title: newStep.title,
@@ -117,18 +112,19 @@ export default function RoadmapPage() {
   return (
     <div className="min-h-screen bg-slate-50 py-12 px-4 font-sans text-slate-900">
       <div className="max-w-3xl mx-auto">
-        
+
+        {error && <p role="alert" className="text-red-700 mb-4">{error}</p>}
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
-            <button 
+            <button
                 onClick={() => router.push('/')}
                 className="flex items-center gap-2 text-slate-500 hover:text-blue-600 font-medium transition-colors"
             >
                 <ArrowLeft size={20} /> Back
             </button>
-            
+
             {isAdmin && (
-                <button 
+                <button
                     onClick={() => setShowAddForm(!showAddForm)}
                     className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-lg font-bold text-sm"
                 >
@@ -149,8 +145,8 @@ export default function RoadmapPage() {
                 <span className="text-2xl font-black text-blue-600">{progress}%</span>
             </div>
             <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                <div 
-                    className="bg-blue-600 h-full rounded-full transition-all duration-500 ease-out" 
+                <div
+                    className="bg-blue-600 h-full rounded-full transition-all duration-500 ease-out"
                     style={{ width: `${progress}%` }}
                 />
             </div>
@@ -160,14 +156,14 @@ export default function RoadmapPage() {
         {showAddForm && (
             <form onSubmit={handleAddStep} className="bg-white p-6 rounded-xl border border-blue-100 shadow-lg mb-8">
                 <h3 className="font-bold mb-4">Add New Step</h3>
-                <input 
+                <input
                     className="w-full mb-3 p-3 border rounded-lg"
                     placeholder="Step Title"
                     value={newStep.title}
                     onChange={e => setNewStep({...newStep, title: e.target.value})}
                     required
                 />
-                <textarea 
+                <textarea
                     className="w-full mb-3 p-3 border rounded-lg"
                     placeholder="Description"
                     value={newStep.description}
@@ -191,11 +187,13 @@ export default function RoadmapPage() {
                 {steps.map((step, index) => (
                     <div key={step.id} className="flex gap-6 group">
                         {/* Checkbox / Circle */}
-                        <button 
+                        <button
+                            disabled={saving || authLoading}
+                            aria-label={`Mark ${step.title} ${step.completed ? "incomplete" : "complete"}`}
                             onClick={() => handleToggle(step.id)}
                             className={`flex-shrink-0 w-14 h-14 rounded-full border-4 flex items-center justify-center transition-all bg-white z-10 ${
-                                step.completed 
-                                ? 'border-blue-600 text-blue-600 shadow-blue-100 shadow-lg' 
+                                step.completed
+                                ? 'border-blue-600 text-blue-600 shadow-blue-100 shadow-lg'
                                 : 'border-slate-200 text-slate-300 hover:border-blue-300'
                             }`}
                         >
@@ -219,7 +217,7 @@ export default function RoadmapPage() {
                     </div>
                 ))}
 
-                {steps.length === 0 && !loading && (
+                {steps.length === 0 && !loading && !error && (
                     <div className="text-center py-12 bg-white rounded-xl border border-dashed">
                         <p className="text-slate-400">No steps yet. Admin needs to add them!</p>
                     </div>
@@ -231,7 +229,7 @@ export default function RoadmapPage() {
         <div className="mt-16 bg-blue-600 rounded-3xl p-8 text-center text-white shadow-xl shadow-blue-200">
           <h2 className="text-2xl font-bold mb-2">Stuck on a step?</h2>
           <p className="mb-6 opacity-90 text-blue-100">Our community is here to help you move forward.</p>
-          <button 
+          <button
             onClick={() => router.push(`/${langId}/chat`)}
             className="bg-white text-blue-600 hover:bg-blue-50 px-8 py-3 rounded-xl font-bold transition-colors inline-flex items-center gap-2"
           >
