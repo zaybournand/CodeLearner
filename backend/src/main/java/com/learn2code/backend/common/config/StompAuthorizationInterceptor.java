@@ -14,7 +14,7 @@ public class StompAuthorizationInterceptor implements ChannelInterceptor {
         || auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken)
      throw new AccessDeniedException("Authentication required");
     String destination=headers.getDestination();
-    if (command == StompCommand.SEND && (destination == null || !destination.matches("/app/sendMessage/[a-z0-9-]+")))
+    if (command == StompCommand.SEND)
      throw new AccessDeniedException("Invalid message destination");
     if (command == StompCommand.SUBSCRIBE && (destination == null || !destination.matches("/topic/messages\\.[a-z0-9-]+")))
      throw new AccessDeniedException("Invalid subscription");

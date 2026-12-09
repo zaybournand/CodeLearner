@@ -4,6 +4,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Send, Users, Loader2, UserCircle, ArrowLeft } from "lucide-react";
+import { readPending, savePending, submitPending, type PendingRequest } from "@/lib/reliable-requests";
 import { api, errorMessage } from "@/lib/api";
 import SockJS from "sockjs-client";
 import { Client } from "@stomp/stompjs";
@@ -31,6 +32,14 @@ function ChatContent() {
   const [loading, setLoading] = useState(true);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
+  const [pending, setPending] = useState<PendingRequest<{message: string; topic: string}> | null>(null);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const storageKey = `pending-chat:${user!.id}:${langId}`;
+  useEffect(() => {
+    try { setPending(readPending(storageKey)); }
+    catch { setError("Unable to read your pending message. Please check browser storage before sending again."); }
+  }, [storageKey]);
 
   const stompClientRef = useRef<Client | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -57,13 +66,19 @@ function ChatContent() {
         if (!active) return;
         setConnected(true);
 
+        const receipt = crypto.randomUUID();
+        client.watchForReceipt(receipt, () => {
+          void api.get<ChatMessage[]>(`/api/v1/chat/${langId}`).then(({data}) => {
+            if (active) setMessages(previous => [...data, ...previous.filter(message => !data.some(saved => saved.id === message.id))]);
+          }).catch(() => { if (active) setError("Unable to refresh chat history. Reload to try again."); });
+        });
         client.subscribe(`/topic/messages.${langId}`, (msg) => {
           if (!active) return;
           try {
             const incomingMessage: ChatMessage = JSON.parse(msg.body);
             setMessages(prev => prev.some(message => message.id === incomingMessage.id) ? prev : [...prev, incomingMessage]);
           } catch { setError("An unreadable message was received."); }
-        });
+        }, { receipt });
       },
 
       onWebSocketClose: () => { if (active) setConnected(false); },
@@ -85,26 +100,23 @@ function ChatContent() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim() || !user) return;
-
-    const newMessage = {
-      message: inputText,
-
-    };
-
-    if (stompClientRef.current && stompClientRef.current.connected) {
-        stompClientRef.current.publish({
-            destination: `/app/sendMessage/${langId}`,
-            body: JSON.stringify(newMessage)
-        });
-
-        setInputText("");
-    } else {
-        console.error("Cannot send: WebSocket is not connected.");
-    }
+  const send = async () => {
+    if (!user || sendingRef.current || (!pending && !inputText.trim())) return;
+    sendingRef.current = true;
+    setSending(true);
+    try {
+      const request = pending || savePending(storageKey, "/api/v1/chat", "post", { message: inputText, topic: langId });
+      setPending(request);
+      setError("");
+      const saved = await submitPending<ChatMessage>(storageKey, request);
+      setMessages(previous => previous.some(message => message.id === saved.id) ? previous : [...previous, saved]);
+      setPending(null);
+      setInputText("");
+    } catch (error) {
+      setError(errorMessage(error, "Delivery is not confirmed. Retry the pending message safely."));
+    } finally { sendingRef.current = false; setSending(false); }
   };
+  const handleSend = (event: React.FormEvent) => { event.preventDefault(); void send(); };
 
   return (
     <div className="max-w-6xl mx-auto h-[calc(100vh-64px)] flex flex-col p-4 font-sans text-slate-800">
@@ -175,6 +187,11 @@ function ChatContent() {
         <div ref={messagesEndRef} />
       </div>
 
+      {pending && <div role="status" className="border p-4 bg-yellow-50">
+        <p>{pending.payload.message}</p>
+        <p>{sending ? "Saving…" : "Not confirmed yet. Your message is saved on this device for retry."}</p>
+        <button type="button" disabled={sending} className="underline" onClick={() => void send()}>Retry same message</button>
+      </div>}
       {/* Input Area */}
       <div className="bg-white border border-slate-200 rounded-b-2xl p-4 shadow-sm">
         <form onSubmit={handleSend} className="flex gap-2">
@@ -185,13 +202,13 @@ function ChatContent() {
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder={user ? `Message the ${langId} community...` : "Please log in to chat"}
-            disabled={!user}
+            disabled={!user || !!pending || sending}
             className="flex-1 bg-slate-100 border-transparent focus:bg-white focus:border-blue-500 rounded-xl px-4 py-3 outline-none focus:ring-4 focus:ring-blue-500/10 transition-all disabled:opacity-50"
           />
           <button
             type="submit"
             aria-label="Send message"
-            disabled={!user || !connected || !inputText.trim()}
+            disabled={!user || sending || !!pending || !inputText.trim()}
             className="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200 disabled:opacity-50 disabled:shadow-none active:scale-95"
           >
             <Send size={20} />

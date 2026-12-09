@@ -1,8 +1,9 @@
 "use client";
 import type { RoadmapStep } from "@/lib/types";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { readPending, savePending, submitPending, type PendingRequest } from "@/lib/reliable-requests";
 import { api, errorMessage } from "@/lib/api";
 import {
   CheckCircle2, Circle,
@@ -27,6 +28,15 @@ export default function RoadmapPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [pending, setPending] = useState<PendingRequest<{completed: boolean}> | null>(null);
+  const storageKey = `pending-progress:${user?.id}:${langId}`;
+  useEffect(() => {
+    if (user) {
+      try { setPending(readPending(storageKey)); }
+      catch { setError("Unable to read your pending progress update."); }
+    }
+  }, [storageKey, user]);
 
   // Admin State
   const [showAddForm, setShowAddForm] = useState(false);
@@ -55,30 +65,26 @@ export default function RoadmapPage() {
     }
   }, [fetchRoadmap, user, authLoading]);
 
-  // Toggle Completion
-  const handleToggle = async (stepId: number) => {
-    if (!user) {
-        alert("Please log in to track your progress.");
-        return;
-    }
-
-    if (saving) return;
+  const submitProgress = async (stepId?: number) => {
+    if (!user) { alert("Please log in to track progress."); return; }
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
-      setSteps(prev => prev.map(s =>
-        s.id === stepId ? { ...s, completed: !s.completed } : s
-      ));
-
-      await api.post(
-        `/api/v1/roadmaps/${stepId}/toggle`,
-        {}
-      );
-    } catch (err) {
-      console.error(err);
-      alert("Failed to save progress");
-      void fetchRoadmap();
-    } finally { setSaving(false); }
+      let request = pending;
+      if (!request) {
+        const step = steps.find(step => step.id === stepId);
+        if (!step) return;
+        request = savePending(storageKey, `/api/v1/roadmaps/${step.id}/progress`, "put", { completed: !step.completed });
+      }
+      setPending(request);
+      await submitPending(storageKey, request);
+      setPending(null);
+      await fetchRoadmap();
+    } catch (error) { setError(errorMessage(error, "Progress is not confirmed. Retry the saved update.")); }
+    finally { savingRef.current = false; setSaving(false); }
   };
+  const handleToggle = (stepId: number) => void submitProgress(stepId);
 
   // Add Step (Admin Only)
   const handleAddStep = async (e: React.FormEvent) => {
@@ -114,6 +120,7 @@ export default function RoadmapPage() {
       <div className="max-w-3xl mx-auto">
 
         {error && <p role="alert" className="text-red-700 mb-4">{error}</p>}
+        {pending && <p role="status" className="p-4 bg-yellow-50">{saving ? "Saving progress…" : "Progress update not confirmed."} <button disabled={saving} className="underline" onClick={() => void submitProgress()}>Retry saved update</button></p>}
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
             <button
@@ -188,7 +195,7 @@ export default function RoadmapPage() {
                     <div key={step.id} className="flex gap-6 group">
                         {/* Checkbox / Circle */}
                         <button
-                            disabled={saving || authLoading}
+                            disabled={saving || authLoading || !!pending}
                             aria-label={`Mark ${step.title} ${step.completed ? "incomplete" : "complete"}`}
                             onClick={() => handleToggle(step.id)}
                             className={`flex-shrink-0 w-14 h-14 rounded-full border-4 flex items-center justify-center transition-all bg-white z-10 ${

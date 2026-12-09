@@ -10,14 +10,18 @@ import com.learn2code.backend.roadmap.service.RoadmapService;
 import com.learn2code.backend.auth.service.CurrentUser;
 @RestController @RequestMapping("/api/v1/roadmaps")
 public class RoadmapController {
+ private final com.learn2code.backend.roadmap.service.ProgressCommands progress;
  private final RoadmapService roadmaps; private final CurrentUser current;
- public RoadmapController(RoadmapService roadmaps, CurrentUser current) { this.roadmaps=roadmaps; this.current=current; }
+ public RoadmapController(RoadmapService roadmaps, CurrentUser current, com.learn2code.backend.roadmap.service.ProgressCommands progress) { this.progress=progress; this.roadmaps=roadmaps; this.current=current; }
  @GetMapping("/{topic}")
  public List<RoadmapStepDTO> get(@PathVariable String topic, Principal principal) {
   return roadmaps.getRoadmapForUser(topic,principal == null ? null : current.require(principal).getId());
  }
- @PostMapping("/{stepId}/toggle")
- public void toggle(@PathVariable Long stepId, Principal principal) { roadmaps.toggleProgress(current.require(principal).getId(),stepId); }
+ @PutMapping("/{stepId}/progress")
+ public ProgressRequest setProgress(@PathVariable Long stepId, @RequestHeader("Idempotency-Key") String key,
+         @Valid @RequestBody ProgressRequest request, Principal principal) {
+  return progress.set(current.require(principal).getId(), stepId, key, request);
+ }
  @PostMapping @PreAuthorize("hasRole('ADMIN')")
  public RoadmapStep add(@Valid @RequestBody SaveStepRequest request) { return roadmaps.saveStep(null,request); }
  @PutMapping("/{id}") @PreAuthorize("hasRole('ADMIN')")

@@ -41,18 +41,18 @@ public class RoadmapService {
         return response;
     }
 
-    // Logic: Flip the completion status
+    // Explicit state plus a row lock makes concurrent writes safe.
     @org.springframework.transaction.annotation.Transactional
-    public void toggleProgress(Long userId, Long stepId) {
-        if (!stepRepository.existsById(stepId)) throw new com.learn2code.backend.common.exception.ResourceNotFoundException("Step not found");
+    public void setProgress(Long userId, Long stepId, boolean completed) {
+        stepRepository.lockById(stepId).orElseThrow(() -> new com.learn2code.backend.common.exception.ResourceNotFoundException("Step not found"));
         Optional<UserProgress> existing = progressRepository.findByUserIdAndStepId(userId, stepId);
 
         if (existing.isPresent()) {
             UserProgress prog = existing.get();
-            prog.setCompleted(!prog.isCompleted());
+            prog.setCompleted(completed);
             progressRepository.save(prog);
         } else {
-            UserProgress newProg = new UserProgress(userId, stepId, true);
+            UserProgress newProg = new UserProgress(userId, stepId, completed);
             progressRepository.save(newProg);
         }
     }

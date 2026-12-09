@@ -18,7 +18,7 @@ test('writes carry a session CSRF token and credentials', async () => {
   assert.equal(config.withCredentials, true);
   return { data: { headerName: 'X-CSRF-TOKEN', token: 'session-token' } };
  };
- await api.post('/api/v1/roadmaps/1/toggle', {}, { adapter: async config => {
+ await api.put('/api/v1/roadmaps/1/progress', { completed: true }, { adapter: async config => {
   assert.equal(config.headers.get('X-CSRF-TOKEN'), 'session-token');
   assert.equal(config.withCredentials, true);
   return { data: {}, status: 200, statusText: 'OK', headers: {}, config };

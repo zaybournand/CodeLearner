@@ -41,12 +41,7 @@ export default function () {
         socket.send(subscribeFrame);
 
 
-        const chatPayload = JSON.stringify({
-          message: 'Hello from k6 load test!'
-        });
 
-        const sendFrame = `SEND\ndestination:/app/sendMessage/react\ncontent-type:application/json\n\n${chatPayload}\0`;
-        socket.send(sendFrame);
       }
     });
 

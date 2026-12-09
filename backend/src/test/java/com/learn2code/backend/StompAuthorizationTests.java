@@ -20,7 +20,7 @@ class StompAuthorizationTests {
  @Test void cannotPublishDirectlyToBroker() { assertThrows(AccessDeniedException.class,()->send(StompCommand.SEND,"/topic/messages.react",true)); }
  @Test void cannotSubscribeToArbitraryQueues() { assertThrows(AccessDeniedException.class,()->send(StompCommand.SUBSCRIBE,"/queue/private",true)); }
  @Test void authenticatedChatDestinationsAreAllowed() {
-  assertDoesNotThrow(()->send(StompCommand.SEND,"/app/sendMessage/react",true));
+  assertThrows(AccessDeniedException.class,()->send(StompCommand.SEND,"/app/sendMessage/react",true));
   assertDoesNotThrow(()->send(StompCommand.SUBSCRIBE,"/topic/messages.react",true));
  }
 }

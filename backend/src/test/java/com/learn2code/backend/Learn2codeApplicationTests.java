@@ -40,6 +40,8 @@ class Learn2codeApplicationTests {
  @MockitoBean ResourceService resources;
  @MockitoBean DashboardService dashboard;
  @MockitoBean ChatService chats;
+ @MockitoBean com.learn2code.backend.chat.service.ChatCommands chatCommands;
+ @MockitoBean com.learn2code.backend.roadmap.service.ProgressCommands progressCommands;
  private User owner;
  @BeforeEach void setup() {
   owner=new User(); owner.setId(1L); owner.setUsername("owner"); owner.setEmail("owner@example.com"); owner.setPassword("secret-hash"); owner.setRole("USER");
@@ -53,7 +55,7 @@ class Learn2codeApplicationTests {
  }
  @Test void csrfTokenIsAvailableBeforeLogin() throws Exception { mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk()).andExpect(jsonPath("$.token").isNotEmpty()); }
  @Test void mutationWithoutCsrfIsForbidden() throws Exception {
-  mvc.perform(post("/api/v1/roadmaps/5/toggle").with(user(owner.getEmail()))).andExpect(status().isForbidden()); verifyNoInteractions(roadmaps);
+  mvc.perform(put("/api/v1/roadmaps/5/progress").with(user(owner.getEmail()))).andExpect(status().isForbidden()); verifyNoInteractions(roadmaps);
  }
  @Test void cannotReadAnotherUser() throws Exception { mvc.perform(get("/api/v1/users/2").with(user(owner.getEmail()))).andExpect(status().isForbidden()); verify(users,never()).findById(2L); }
  @Test void cannotChangeAnotherUsersPassword() throws Exception {
@@ -79,8 +81,8 @@ class Learn2codeApplicationTests {
   mvc.perform(delete("/api/v1/roadmaps/5").with(user("admin").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
  }
  @Test void progressIgnoresForgedUserId() throws Exception {
-  mvc.perform(post("/api/v1/roadmaps/5/toggle").with(user(owner.getEmail())).with(csrf()).contentType("application/json").content("{\"userId\":999}")) .andExpect(status().isOk());
-  verify(roadmaps).toggleProgress(1L,5L);
+  mvc.perform(put("/api/v1/roadmaps/5/progress").with(user(owner.getEmail())).with(csrf()).contentType("application/json").header("Idempotency-Key", "00000000-0000-0000-0000-000000000001").content("{\"completed\":true,\"userId\":999}")) .andExpect(status().isOk());
+  verify(progressCommands).set(eq(1L),eq(5L),anyString(),argThat(request -> request.completed()));
  }
  @Test void publicRoadmapDoesNotExposeRequestedUsersProgress() throws Exception {
   mvc.perform(get("/api/v1/roadmaps/react?userId=999")).andExpect(status().isOk()); verify(roadmaps).getRoadmapForUser("react",null);
@@ -98,8 +100,8 @@ class Learn2codeApplicationTests {
   mvc.perform(post("/api/v1/resources").with(user(owner.getEmail())).with(csrf()).contentType("application/json").content("{\"title\":\"Docs\",\"url\":\"https://example.com\",\"topic\":\"react\"}")).andExpect(status().isForbidden());
  }
  @Test void chatIgnoresForgedSender() throws Exception {
-  mvc.perform(post("/api/v1/chat").with(user(owner.getEmail())).with(csrf()).contentType("application/json").content("{\"message\":\"Hello\",\"topic\":\"react\",\"sender\":\"admin\"}")).andExpect(status().isOk());
-  verify(chats).saveMessage(argThat(message -> message.getSender().equals("owner") && message.getTopic().equals("react")));
+  mvc.perform(post("/api/v1/chat").header("Idempotency-Key", "00000000-0000-0000-0000-000000000001").with(user(owner.getEmail())).with(csrf()).contentType("application/json").content("{\"message\":\"Hello\",\"topic\":\"react\",\"sender\":\"admin\"}")).andExpect(status().isOk());
+  verify(chatCommands).create(eq(1L),eq("owner"),anyString(),argThat(request -> request.topic().equals("react")));
  }
  @Test void websocketHandshakeRequiresLogin() throws Exception { mvc.perform(get("/ws/info")).andExpect(status().isUnauthorized()); }
  @Test void registrationValidatesInput() throws Exception {

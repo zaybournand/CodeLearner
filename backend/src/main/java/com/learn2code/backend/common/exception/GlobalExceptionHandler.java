@@ -5,6 +5,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.AccessDeniedException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+ @ExceptionHandler(com.learn2code.backend.reliability.RequestConflictException.class)
+ public ResponseEntity<?> reused(Exception ex) { return ResponseEntity.status(409).body(Map.of("message",ex.getMessage())); }
+ @ExceptionHandler(org.springframework.web.bind.MissingRequestHeaderException.class)
+ public ResponseEntity<?> missingHeader(Exception ex) { return ResponseEntity.badRequest().body(Map.of("message","An Idempotency-Key UUID is required.")); }
  @ExceptionHandler(ResourceNotFoundException.class)
  public ResponseEntity<?> missing(ResourceNotFoundException ex) { return ResponseEntity.status(404).body(Map.of("message",ex.getMessage())); }
  @ExceptionHandler(AccessDeniedException.class)

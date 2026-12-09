@@ -15,12 +15,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
  @Value("${app.broker.port:61613}") private int port;
  @Value("${app.broker.username:guest}") private String username;
  @Value("${app.broker.password:guest}") private String password;
+ @Value("${app.broker.virtual-host:/}") private String virtualHost;
  @Override public void registerStompEndpoints(StompEndpointRegistry registry) {
   registry.addEndpoint("/ws").setAllowedOrigins(origins.split(",")).withSockJS();
  }
  @Override public void configureMessageBroker(MessageBrokerRegistry registry) {
   registry.setApplicationDestinationPrefixes("/app");
-  registry.enableStompBrokerRelay("/topic", "/queue").setRelayHost(host).setRelayPort(port)
+  registry.enableStompBrokerRelay("/topic", "/queue").setRelayHost(host).setRelayPort(port).setVirtualHost(virtualHost)
    .setClientLogin(username).setClientPasscode(password).setSystemLogin(username).setSystemPasscode(password);
  }
  @Override public void configureClientInboundChannel(ChannelRegistration registration) {
